@@ -1,0 +1,29 @@
+name: Homebrew tap checks
+
+on:
+  pull_request:
+  push:
+
+jobs:
+  audit:
+    runs-on: macos-14
+    if: hashFiles('Formula/*.rb') != ''
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit and style formulae
+        run: |
+          brew update
+          brew audit --new --formula Formula/*.rb
+          brew audit --strict --online --formula Formula/*.rb
+          brew style --formula Formula/*.rb
+      - name: Install, test, and remove formulae
+        run: |
+          set -euo pipefail
+          before="$(mktemp)"
+          after="$(mktemp)"
+          brew list --formula --versions > "$before"
+          brew install --build-from-source Formula/*.rb
+          brew test rooster
+          brew uninstall rooster
+          brew list --formula --versions > "$after"
+          diff -u "$before" "$after"
